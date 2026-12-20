@@ -54,7 +54,7 @@ namespace LJDbg
                 StringBuilder sb = new StringBuilder();
                 foreach (var panel in _panels)
                 {
-                    sb.Append(panel.GetCurrentSize() + ":" + panel.GetCurrentAddress() + "|");
+                    sb.Append(panel.GetCurrentSize() + ":" + panel.GetCurrentAddress() + ":" + panel.FontSize + "|");
                 }
                 if (sb.Length > 0)
                 {
@@ -85,11 +85,12 @@ namespace LJDbg
                     foreach (var item in strArr)
                     {
                         string[] parts = item.Split(':');
-                        if (parts.Length == 2)
+                        if (parts.Length >= 2)
                         {
                             int size = int.Parse(parts[0].Trim());
                             string address = parts[1].Trim();
-                            AddNewPanel(address, size);
+                            int fontSize = parts.Length > 2 ? int.Parse(parts[2].Trim()) : 12;
+                            AddNewPanel(address, size, fontSize);
                         }
                     }
                 }
@@ -111,15 +112,38 @@ namespace LJDbg
                 RemovePanel(_panels.Count - 1);
             }
         }
-
-        private void AddNewPanel(string address = "", int size = 8)
+        private void FontResizeU_Click(object sender, RoutedEventArgs e)
         {
+            foreach (MemoryTabItem panel in _panels)
+            {
+                panel.FontSize = panel.FontSize + 1;
+            }
+        }
+        private void FontResizeD_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (MemoryTabItem panel in _panels)
+            {
+                panel.FontSize = panel.FontSize - 1;
+            }
+        }
+
+        private void AddNewPanel(string address = "", int size = 8, int fontSize = 0)
+        {
+            if (fontSize <= 0)
+            {
+                fontSize = 12;
+                if (_panels.Count > 0)
+                {
+                    fontSize = (int)_panels[0].FontSize;
+                }
+            }
             // 1. 创建新的列定义
             var newCol = new ColumnDefinition() { Width = new GridLength(1, GridUnitType.Star) };
             DynamicGrid.ColumnDefinitions.Add(newCol);
 
             // 2. 创建新的控件实例
             var newPanel = new MemoryTabItem();
+            newPanel.FontSize = fontSize;
             if (!string.IsNullOrEmpty(address))
             {
                 newPanel.SetAddress(address);

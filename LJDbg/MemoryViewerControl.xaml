@@ -14,6 +14,8 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <Button Grid.Column="0" Content="+" Click="AddPanel_Click"
@@ -24,6 +26,14 @@
                     Width="50"
                     Foreground="#FFD4D4D4" FontFamily="Consolas"
                     Style="{StaticResource {x:Static ToolBar.ButtonStyleKey}}"/>
+            <Button Grid.Column="2" Content="⊕" Click="FontResizeU_Click"
+                Width="50"
+                Foreground="#FFD4D4D4" FontFamily="Consolas"
+                Style="{StaticResource {x:Static ToolBar.ButtonStyleKey}}"/>
+            <Button Grid.Column="3" Content="⊙" Click="FontResizeD_Click"
+                Width="50"
+                Foreground="#FFD4D4D4" FontFamily="Consolas"
+                Style="{StaticResource {x:Static ToolBar.ButtonStyleKey}}"/>
         </Grid>
 
         <!-- 动态内容区 -->
