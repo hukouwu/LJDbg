@@ -11,6 +11,7 @@ namespace LJDbg
     [Guid(LJDbgPackage.PackageGuidString)]
     [ProvideMenuResource("Menus.ctmenu", 1)]
     [ProvideToolWindow(typeof(MemoryWindowPane))]
+    [ProvideToolWindow(typeof(RegisterWindowPane))]
     public sealed class LJDbgPackage : AsyncPackage
     {
         public static LJDbgPackage Instance

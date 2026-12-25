@@ -1,11 +1,13 @@
 ﻿using EnvDTE;
 using EnvDTE80;
+using Microsoft.VisualStudio.Shell.Interop;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -17,8 +19,10 @@ namespace LJDbg
     public partial class MemoryTabItem : UserControl
     {
         private static readonly Regex HexExtractor = new Regex(@"^\s*(0x)?([0-9a-fA-F]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private Dictionary<string, string> _previousMemoryData = new Dictionary<string, string>();
+        private Dictionary<ulong, string> _previousMemoryData = new Dictionary<ulong, string>();
         public ObservableCollection<MemoryLine> MemoryLines { get; set; } = new ObservableCollection<MemoryLine>();
+        private ulong focusAddress = 0;
+        public MemoryViewerControl Viewer { get; set; }
 
         public MemoryTabItem()
         {
@@ -30,18 +34,17 @@ namespace LJDbg
         {
             AddressTextBox.Text = addr;
         }
-        public void SetSize(int size)
+        public void SetSize(string size)
         {
-            SizeTextBox.Text = size.ToString();
+            SizeTextBox.Text = size;
         }
         public string GetCurrentAddress()
         {
             return AddressTextBox.Text;
         }
-        public int GetCurrentSize()
+        public string GetCurrentSize()
         {
-            if (int.TryParse(SizeTextBox.Text, out int s)) return s;
-            return 8;
+            return SizeTextBox.Text;
         }
 
         public void RefreshIfValid()
@@ -51,15 +54,26 @@ namespace LJDbg
 
         public void LJReadMemory(object sender, RoutedEventArgs e)
         {
-            int size = 8;
+            int valSize = 8;
+            int addSize = 8;
             string sizeText = SizeTextBox.Text.Trim();
             if (!string.IsNullOrEmpty(sizeText))
             {
-                if (!int.TryParse(sizeText, out size) || size <= 0)
+                string[] sizeParts = sizeText.Split(';');
+                if (!int.TryParse(sizeParts[0], out valSize) || valSize <= 0)
                 {
                     MemoryLines.Clear();
-                    MemoryLines.Add(new MemoryLine { Address = "err", Data = "无效的大小输入。请输入一个正整数。" });
+                    MemoryLines.Add(new MemoryLine { Address = 0, AddressHex = "err", Data = "无效的值大小输入。请输入一个正整数。" });
                     return;
+                }
+                if (sizeParts.Length > 1 && !string.IsNullOrEmpty(sizeParts[1]))
+                {
+                    if (!int.TryParse(sizeParts[1], out addSize) || addSize <= 0)
+                    {
+                        MemoryLines.Clear();
+                        MemoryLines.Add(new MemoryLine { Address = 0, AddressHex = "err", Data = "无效的地址大小输入。请输入一个正整数。" });
+                        return;
+                    }
                 }
             }
 
@@ -70,43 +84,150 @@ namespace LJDbg
             string begAddressStr = "0x0";
             if (parts.Length > 0)
             {
-                begAddressStr = parts[0];
+                begAddressStr = parts[0].Trim();
             }
             string endAddressStr = "0x0";
-            if (parts.Length > 1)
+            if (parts.Length > 1 && parts[1].Trim() != "")
             {
-                endAddressStr = parts[1];
+                endAddressStr = parts[1].Trim();
             }
-            string lengthStr = "0x1";
-            if (parts.Length > 2)
+            string lengthStr = "";
+            if (parts.Length > 2 && parts[2].Trim() != "")
             {
-                lengthStr = parts[2];
+                lengthStr = parts[2].Trim();
+            }
+            string focusAddressStr = endAddressStr;
+            if (parts.Length > 3)
+            {
+                focusAddressStr = parts[3].Trim();
             }
 
             try
             {
                 ulong begAddress = ParseHexAddress(begAddressStr);
                 ulong endAddress = ParseHexAddress(endAddressStr);
-                int length = (int)ParseHexAddress(lengthStr);
-                length = length * size;
-
                 int dlen = 0;
                 if (endAddress > begAddress)
                 {
                     dlen = (int)(endAddress - begAddress);
                 }
-                if (dlen > 0 && (parts.Length < 2 || dlen < length))
+
+                int length = -1;
+                if (dlen > 0)
                 {
                     length = dlen;
                 }
 
+                if (lengthStr != "")
+                {
+                    int ulen = (int)ParseHexAddress(lengthStr);
+                    ulen = ulen * valSize;
+                    if (length < 0 || ulen < length)
+                    {
+                        length = ulen;
+                    }
+                }
+                if (length < 0)
+                {
+                    length = valSize;
+                }
+
+                focusAddress = ParseHexAddress(focusAddressStr);
+
                 // 调用读取内存
-                LJEntry.Instance?.RequestMemoryRead(begAddress, length, size, UpdateContentList);
+                RequestMemoryRead(begAddress, length, valSize, addSize * 2, UpdateContentList);
             }
             catch (Exception ex)
             {
                 MemoryLines.Clear();
-                MemoryLines.Add(new MemoryLine { Address = "err", Data = $"{ex.Message}\n堆栈: {ex.StackTrace}" });
+                MemoryLines.Add(new MemoryLine { Address = 0, AddressHex = "err", Data = $"{ex.Message}\n堆栈: {ex.StackTrace}" });
+            }
+        }
+
+        public void RequestMemoryRead(ulong begAddress, int length, int size, int addSize, Action<List<Tuple<ulong, string, string>>> callback)
+        {
+            Task.Run(() =>
+            {
+                List<Tuple<ulong, string, string>> dataList = ReadMemoryInternal(begAddress, length, size, addSize);
+                callback?.Invoke(dataList);
+            });
+        }
+        private static List<Tuple<ulong, string, string>> ReadMemoryInternal(ulong begAddress, int length, int size, int addSize)
+        {
+            DTE2 dte = LJEntry.DTEInstance;
+            uint currentProcessId = 0;
+            if (dte?.Debugger?.CurrentProcess != null)
+            {
+                currentProcessId = (uint)dte.Debugger.CurrentProcess.ProcessID;
+            }
+            else
+            {
+                return new List<Tuple<ulong, string, string>> { new Tuple<ulong, string, string>(0, "err", "未检测到正在调试的进程。请先在实验性实例中启动调试并命中断点。") };
+            }
+
+            IntPtr hProcess = NativeMethods.OpenProcess(
+                NativeMethods.PROCESS_VM_READ | NativeMethods.PROCESS_QUERY_INFORMATION,
+                false,
+                currentProcessId);
+
+            if (hProcess == IntPtr.Zero)
+            {
+                return new List<Tuple<ulong, string, string>> { new Tuple<ulong, string, string>(0, "err", "无法打开进程。权限不足或进程已退出。") };
+            }
+
+            try
+            {
+                List<Tuple<ulong, string, string>> dataList = new List<Tuple<ulong, string, string>>();
+
+                byte[] buffer = new byte[length];
+                IntPtr bytesReadPtr;
+                bool success = NativeMethods.ReadProcessMemory(
+                    hProcess,
+                    (IntPtr)begAddress,
+                    buffer,
+                    (uint)length,
+                    out bytesReadPtr);
+
+                int bytesReadLen = bytesReadPtr.ToInt32();
+
+                if (success && bytesReadLen > 0)
+                {
+                    //dataList.Add(new KeyValuePair<ulong, string>(0, $"0x{begAddress:X}"));
+
+                    int bytesPerLine = size;
+                    for (int i = 0; i < bytesReadLen; i += bytesPerLine)
+                    {
+                        // 计算当前行的起始地址
+                        ulong currentAddr = begAddress + (ulong)i;
+
+                        string hexBytes = "";
+                        for (int j = 0; j < bytesPerLine; j++)
+                        {
+                            if (i + j < bytesReadLen)
+                            {
+                                hexBytes += $"{buffer[i + j]:X2}";
+                            }
+                            else
+                            {
+                                hexBytes += "  "; // 填充空格以保持对齐
+                            }
+                        }
+
+                        string addressHex = currentAddr.ToString("X16").Substring(16 - addSize);
+                        // 格式: 地址 + 空格 + 字节内容
+                        dataList.Add(new Tuple<ulong, string, string>(currentAddr, addressHex, $"{hexBytes.Trim()}"));
+                    }
+
+                    return dataList;
+                }
+                else
+                {
+                    return new List<Tuple<ulong, string, string>> { new Tuple<ulong, string, string>(0, "err", "读取内存失败。地址可能无效或不可访问。") };
+                }
+            }
+            finally
+            {
+                NativeMethods.CloseHandle(hProcess);
             }
         }
 
@@ -140,7 +261,7 @@ namespace LJDbg
                 if (dte == null || dte.Debugger == null || !dte.Debugger.CurrentMode.Equals(dbgDebugMode.dbgBreakMode))
                 {
                     MemoryLines.Clear();
-                    MemoryLines.Add(new MemoryLine { Address = "err", Data = "请在调试中断模式下使用变量地址查询。" });
+                    MemoryLines.Add(new MemoryLine { Address = 0, AddressHex = "err", Data = "请在调试中断模式下使用变量地址查询。" });
                     return 0;
                 }
 
@@ -168,32 +289,35 @@ namespace LJDbg
                 else
                 {
                     MemoryLines.Clear();
-                    MemoryLines.Add(new MemoryLine { Address = "err", Data = $"无法解析变量 '{varName}'。" });
+                    MemoryLines.Add(new MemoryLine { Address = 0, AddressHex = "err", Data = $"无法解析变量 '{varName}'。" });
                     return 0;
                 }
             }
         }
 
         // 用于从外部更新 UI 内容的回调
-        public void UpdateContentList(List<KeyValuePair<string, string>> dataList)
+        public void UpdateContentList(List<Tuple<ulong, string, string>> dataList)
         {
             Debug.WriteLine(">>> UpdateContentList!");
             // 确保在 UI 线程执行
             Dispatcher.Invoke(() =>
             {
-                Dictionary<string, string> newDataMap = new Dictionary<string, string>();
+                Dictionary<ulong, string> newDataMap = new Dictionary<ulong, string>();
                 var newLines = new List<MemoryLine>();
                 foreach (var line in dataList)
                 {
-                    newDataMap[line.Key] = line.Value;
-                    newLines.Add(new MemoryLine
+                    newDataMap[line.Item1] = line.Item3;
+                    newLines.Add(new MemoryLine()
                     {
-                        Address = line.Key,
-                        Data = line.Value,
-                        IsChanged = false
+                        Address = line.Item1,
+                        AddressHex = line.Item2,
+                        Data = line.Item3,
+                        IsChanged = false,
+                        IsFocus  = false
                     });
                 }
 
+                MemoryLine focusLine = null;
                 foreach (var newLine in newLines)
                 {
                     if (_previousMemoryData.ContainsKey(newLine.Address))
@@ -207,12 +331,21 @@ namespace LJDbg
                     {
                         newLine.IsChanged = true;
                     }
+                    if (focusAddress == newLine.Address)
+                    {
+                        newLine.IsFocus = true;
+                        focusLine = newLine;
+                    }
                 }
 
                 MemoryLines.Clear();
                 foreach (var line in newLines)
                 {
                     MemoryLines.Add(line);
+                }
+                if (Viewer.ShowFocus && focusLine != null)
+                {
+                    MemoryListView.ScrollIntoView(focusLine);
                 }
 
                 _previousMemoryData = newDataMap;
@@ -245,7 +378,7 @@ namespace LJDbg
                     if (listItem is MemoryLine line)
                     {
                         // 格式化为：地址: 数据
-                        sb.AppendLine($"{line.Address}:{line.Data}");
+                        sb.AppendLine($"{line.Address:X}:{line.Data}");
                     }
                     else
                     {

@@ -1,29 +1,49 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
 
-  <Extern href="stdidcmd.h"/>
+  <Extern href="stdidcmd.h" />
 
-  <Extern href="vsshlids.h"/>
+  <Extern href="vsshlids.h" />
 
   <Commands package="guidLJDbgPackage">
+    <Menus>
+      <Menu guid="guidLJDbgPackageCmdSet" id="LJViewMenuId" priority="0x0100" type="Menu">
+        <Parent guid="guidLJDbgPackageCmdSet" id="MyMenuGroup" />
+        <Strings>
+          <ButtonText>LJView</ButtonText>
+          <CommandName>LJView</CommandName>
+        </Strings>
+      </Menu>
+    </Menus>
+
     <Groups>
       <Group guid="guidLJDbgPackageCmdSet" id="MyMenuGroup" priority="0x0600">
-        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS"/>
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS" />
+      </Group>
+      <Group guid="guidLJDbgPackageCmdSet" id="LJViewGroup" priority="0x0100">
+        <Parent guid="guidLJDbgPackageCmdSet" id="LJViewMenuId" />
       </Group>
     </Groups>
 
     <Buttons>
-      <Button guid="guidLJDbgPackageCmdSet" id="LJEntryId" priority="0x0100" type="Button">
-        <Parent guid="guidLJDbgPackageCmdSet" id="MyMenuGroup" />
+      <Button guid="guidLJDbgPackageCmdSet" id="LJMemEntryId" priority="0x0100" type="Button">
+        <Parent guid="guidLJDbgPackageCmdSet" id="LJViewGroup" />
         <Icon guid="guidImages" id="bmpPic1" />
         <Strings>
           <ButtonText>LJMemView</ButtonText>
         </Strings>
       </Button>
+      <Button guid="guidLJDbgPackageCmdSet" id="LJRegEntryId" priority="0x0100" type="Button">
+        <Parent guid="guidLJDbgPackageCmdSet" id="LJViewGroup" />
+        <Icon guid="guidImages" id="bmpPic1" />
+        <Strings>
+          <ButtonText>LJRegView</ButtonText>
+        </Strings>
+      </Button>
     </Buttons>
 
     <Bitmaps>
-      <Bitmap guid="guidImages" href="Resources\LJEntry.png" usedList="bmpPic1, bmpPic2, bmpPicSearch, bmpPicX, bmpPicArrows, bmpPicStrikethrough"/>
+      <Bitmap guid="guidImages" href="Resources\LJEntry.png" usedList="bmpPic1, bmpPic2, bmpPicSearch, bmpPicX, bmpPicArrows, bmpPicStrikethrough" />
     </Bitmaps>
   </Commands>
 
@@ -32,10 +52,13 @@
 
     <GuidSymbol name="guidLJDbgPackageCmdSet" value="{337ce270-2416-4c64-a26f-2c38ae5cb0d9}">
       <IDSymbol name="MyMenuGroup" value="0x1020" />
-      <IDSymbol name="LJEntryId" value="0x0100" />
+      <IDSymbol name="LJViewGroup" value="0x1021" />
+      <IDSymbol name="LJViewMenuId" value="0x0102" />
+      <IDSymbol name="LJMemEntryId" value="0x0100" />
+      <IDSymbol name="LJRegEntryId" value="0x0101" />
     </GuidSymbol>
 
-    <GuidSymbol name="guidImages" value="{bf0f99d9-324e-4885-8f7f-28f92dc1d024}" >
+    <GuidSymbol name="guidImages" value="{bf0f99d9-324e-4885-8f7f-28f92dc1d024}">
       <IDSymbol name="bmpPic1" value="1" />
       <IDSymbol name="bmpPic2" value="2" />
       <IDSymbol name="bmpPicSearch" value="3" />
@@ -44,8 +67,5 @@
       <IDSymbol name="bmpPicStrikethrough" value="6" />
     </GuidSymbol>
 
-    <GuidSymbol name="guidMemoryWindowCmdSet" value="{18e7f4bb-dc25-4478-b61c-5d264bf9d80c}">
-      <IDSymbol name="idMemoryWindow" value="0x100" />
-    </GuidSymbol>
   </Symbols>
 </CommandTable>

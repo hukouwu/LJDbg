@@ -1,28 +1,26 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.IO;
 using System.Text;
+using System.Windows.Media;
 
 namespace LJDbg
 {
     public partial class MemoryViewerControl : UserControl
     {
         private List<MemoryTabItem> _panels = new List<MemoryTabItem>();
-        private string configFilePath;
+
+        private bool _showFocus = true;
+        public bool ShowFocus => _showFocus;
 
         public MemoryViewerControl()
         {
             Debug.WriteLine(">>> MemoryViewerControl InitializeComponent!");
             InitializeComponent();
+            UpdateFocusButtonBackground();
 
-            var dte = LJEntry._dte;
-            configFilePath = Path.GetDirectoryName(dte.Solution.FullName);
-            configFilePath = Path.Combine(configFilePath, "lj_view_panels.txt");
-
-            LoadPanelStates();
+            LoadConfs();
             if (_panels.Count == 0)
             {
                 AddNewPanel();
@@ -43,61 +41,41 @@ namespace LJDbg
                     LJEntry.Instance.LJMemUpdated -= OnGlobalBreakHit;
                     Debug.WriteLine(">>> Unsubscribed from LJMemUpdated");
                 }
-                SavePanelStates();
+                SaveConfs();
             };
         }
 
-        private void SavePanelStates()
+        private void SaveConfs()
         {
-            try
+            StringBuilder sb = new StringBuilder();
+            foreach (var panel in _panels)
             {
-                StringBuilder sb = new StringBuilder();
-                foreach (var panel in _panels)
-                {
-                    sb.Append(panel.GetCurrentSize() + ":" + panel.GetCurrentAddress() + ":" + panel.FontSize + "|");
-                }
-                if (sb.Length > 0)
-                {
-                    sb.Remove(sb.Length - 1, 1);
-                }
+                sb.Append(panel.GetCurrentSize() + "|" + panel.GetCurrentAddress() + "|" + panel.FontSize + "、");
+            }
+            if (sb.Length > 0)
+            {
+                sb.Remove(sb.Length - 1, 1);
+            }
 
-                Directory.CreateDirectory(Path.GetDirectoryName(configFilePath));
-                File.WriteAllText(configFilePath, sb.ToString());
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Save failed: {ex.Message}");
-            }
+            LJEntry.setConfParam("LJMEM", sb.ToString());
         }
-        private void LoadPanelStates()
+        private void LoadConfs()
         {
-            try
+            string str = LJEntry.getConfParam("LJMEM");
+            if (str != "")
             {
-                if (File.Exists(configFilePath))
+                string[] strArr = str.Split('、');
+                foreach (var item in strArr)
                 {
-                    string str = File.ReadAllText(configFilePath);
-                    if (str.Length == 0)
+                    string[] parts = item.Split('|');
+                    if (parts.Length >= 2)
                     {
-                        return;
-                    }
-
-                    string[] strArr = str.Split('|');
-                    foreach (var item in strArr)
-                    {
-                        string[] parts = item.Split(':');
-                        if (parts.Length >= 2)
-                        {
-                            int size = int.Parse(parts[0].Trim());
-                            string address = parts[1].Trim();
-                            int fontSize = parts.Length > 2 ? int.Parse(parts[2].Trim()) : 12;
-                            AddNewPanel(address, size, fontSize);
-                        }
+                        string size = parts[0].Trim();
+                        string address = parts[1].Trim();
+                        int fontSize = parts.Length > 2 ? int.Parse(parts[2].Trim()) : 12;
+                        AddNewPanel(address, size, fontSize);
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Load failed: {ex.Message}");
             }
         }
 
@@ -126,8 +104,19 @@ namespace LJDbg
                 panel.FontSize = panel.FontSize - 1;
             }
         }
+        private void Focus_Click(object sender, RoutedEventArgs e)
+        {
+            _showFocus = !_showFocus;
+            UpdateFocusButtonBackground();
+        }
+        private void UpdateFocusButtonBackground()
+        {
+            FocusButton.Foreground = _showFocus
+                ? Brushes.Green
+                : new SolidColorBrush(Color.FromArgb(0xFF, 0xD4, 0xD4, 0xD4));
+        }
 
-        private void AddNewPanel(string address = "", int size = 8, int fontSize = 0)
+        private void AddNewPanel(string address = "", string size = "8;8", int fontSize = 0)
         {
             if (fontSize <= 0)
             {
@@ -142,7 +131,7 @@ namespace LJDbg
             DynamicGrid.ColumnDefinitions.Add(newCol);
 
             // 2. 创建新的控件实例
-            var newPanel = new MemoryTabItem();
+            var newPanel = new MemoryTabItem { Viewer = this };
             newPanel.FontSize = fontSize;
             if (!string.IsNullOrEmpty(address))
             {
@@ -173,7 +162,7 @@ namespace LJDbg
 
         private void OnGlobalBreakHit(object sender, System.EventArgs e)
         {
-            Debug.WriteLine(">>> OnGlobalBreakHit!");
+            Debug.WriteLine(">>> mem OnGlobalBreakHit!");
             Dispatcher.Invoke(() =>
             {
                 foreach (MemoryTabItem panel in _panels)

@@ -5,14 +5,19 @@ namespace LJDbg
 {
     public class MemoryLine : INotifyPropertyChanged
     {
-        private string _address;
+        private ulong _address;
+        private string _addressHex;
         private string _data;
         private bool _isChanged;
+        private bool _isFocus;
 
-        public string Address
+        public ulong Address
         {
             get => _address;
-            set { _address = value; OnPropertyChanged(nameof(Address)); }
+            set {
+                _address = value;
+                OnPropertyChanged(nameof(Address));
+            }
         }
 
         public string Data
@@ -37,7 +42,31 @@ namespace LJDbg
             }
         }
 
-        public Brush TextBrush => _isChanged ? new SolidColorBrush(Color.FromRgb(0xD6, 0x22, 0x22)) : new SolidColorBrush(Color.FromRgb(0xD4, 0xD4, 0xD4));
+        public bool IsFocus
+        {
+            get => _isFocus;
+            set
+            {
+                _isFocus = value;
+                OnPropertyChanged(nameof(IsFocus));
+                OnPropertyChanged(nameof(BackBrush));
+            }
+        }
+
+        public Brush TextBrush => _isChanged ? new SolidColorBrush(Color.FromRgb(0xD6, 0x22, 0x22)) 
+                                             : new SolidColorBrush(Color.FromRgb(0xD4, 0xD4, 0xD4));
+        public Brush BackBrush => _isFocus ? new SolidColorBrush(Color.FromArgb(50, 0xF0, 0xD0, 0x20))
+                                           : Brushes.Transparent;
+
+        public string AddressHex
+        {
+            get => _addressHex;
+            set
+            {
+                _addressHex = value;
+                OnPropertyChanged(nameof(AddressHex));
+            }
+        }
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged(string name)

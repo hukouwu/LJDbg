@@ -16,22 +16,27 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <Button Grid.Column="0" Content="+" Click="AddPanel_Click"
-                    Width="50"
+                    Width="40"
                     Foreground="#FFD4D4D4" FontFamily="Consolas"
                     Style="{StaticResource {x:Static ToolBar.ButtonStyleKey}}"/>
             <Button Grid.Column="1" Content="-" Click="RemoveLastPanel_Click"
-                    Width="50"
+                    Width="40"
                     Foreground="#FFD4D4D4" FontFamily="Consolas"
                     Style="{StaticResource {x:Static ToolBar.ButtonStyleKey}}"/>
-            <Button Grid.Column="2" Content="⊕" Click="FontResizeU_Click"
-                Width="50"
+            <Button Grid.Column="2" Content="A+" Click="FontResizeU_Click"
+                Width="40"
                 Foreground="#FFD4D4D4" FontFamily="Consolas"
                 Style="{StaticResource {x:Static ToolBar.ButtonStyleKey}}"/>
-            <Button Grid.Column="3" Content="⊙" Click="FontResizeD_Click"
-                Width="50"
+            <Button Grid.Column="3" Content="A-" Click="FontResizeD_Click"
+                Width="40"
+                Foreground="#FFD4D4D4" FontFamily="Consolas"
+                Style="{StaticResource {x:Static ToolBar.ButtonStyleKey}}"/>
+            <Button x:Name="FocusButton" Grid.Column="4" Content="⊙" Click="Focus_Click"
+                Width="40"
                 Foreground="#FFD4D4D4" FontFamily="Consolas"
                 Style="{StaticResource {x:Static ToolBar.ButtonStyleKey}}"/>
         </Grid>
