@@ -70,34 +70,43 @@ namespace LJDbg
             string begAddressStr = "0x0";
             if (parts.Length > 0)
             {
-                begAddressStr = parts[0];
+                begAddressStr = parts[0].Trim();
             }
             string endAddressStr = "0x0";
-            if (parts.Length > 1)
+            if (parts.Length > 1 && parts[1].Trim() != "")
             {
-                endAddressStr = parts[1];
+                endAddressStr = parts[1].Trim();
             }
-            string lengthStr = "0x1";
-            if (parts.Length > 2)
+            string lengthStr = "";
+            if (parts.Length > 2 && parts[2].Trim() != "")
             {
-                lengthStr = parts[2];
+                lengthStr = parts[2].Trim();
             }
 
             try
             {
                 ulong begAddress = ParseHexAddress(begAddressStr);
                 ulong endAddress = ParseHexAddress(endAddressStr);
-                int length = (int)ParseHexAddress(lengthStr);
-                length = length * size;
-
                 int dlen = 0;
                 if (endAddress > begAddress)
                 {
                     dlen = (int)(endAddress - begAddress);
                 }
-                if (dlen > 0 && (parts.Length < 2 || dlen < length))
+
+                int length = size;
+                if (dlen > 0)
                 {
                     length = dlen;
+                }
+
+                if (lengthStr != "")
+                {
+                    int ulen = (int)ParseHexAddress(lengthStr);
+                    ulen = ulen * size;
+                    if (ulen < length)
+                    {
+                        length = ulen;
+                    }
                 }
 
                 // 调用读取内存
