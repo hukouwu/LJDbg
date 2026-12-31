@@ -1,6 +1,5 @@
 ﻿using EnvDTE;
 using EnvDTE80;
-using Microsoft.VisualStudio.Shell.Interop;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -193,29 +192,62 @@ namespace LJDbg
                 if (success && bytesReadLen > 0)
                 {
                     //dataList.Add(new KeyValuePair<ulong, string>(0, $"0x{begAddress:X}"));
+                    bool isLE = BitConverter.IsLittleEndian;
+                    if (size < 0)
+                    {
+                        size = -size;
+                        isLE = !isLE;
+                    }
 
                     int bytesPerLine = size;
-                    for (int i = 0; i < bytesReadLen; i += bytesPerLine)
+                    if (isLE)
                     {
-                        // 计算当前行的起始地址
-                        ulong currentAddr = begAddress + (ulong)i;
-
-                        string hexBytes = "";
-                        for (int j = 0; j < bytesPerLine; j++)
+                        for (int i = 0; i < bytesReadLen; i += bytesPerLine)
                         {
-                            if (i + j < bytesReadLen)
-                            {
-                                hexBytes += $"{buffer[i + j]:X2}";
-                            }
-                            else
-                            {
-                                hexBytes += "  "; // 填充空格以保持对齐
-                            }
-                        }
+                            // 计算当前行的起始地址
+                            ulong currentAddr = begAddress + (ulong)i;
 
-                        string addressHex = currentAddr.ToString("X16").Substring(16 - addSize);
-                        // 格式: 地址 + 空格 + 字节内容
-                        dataList.Add(new Tuple<ulong, string, string>(currentAddr, addressHex, $"{hexBytes.Trim()}"));
+                            string hexBytes = "";
+                            for (int j = bytesPerLine - 1; j >= 0; j--)
+                            {
+                                if (i + j < bytesReadLen)
+                                {
+                                    hexBytes += $"{buffer[i + j]:X2}";
+                                }
+                                else
+                                {
+                                    hexBytes += "  "; // 填充空格以保持对齐
+                                }
+                            }
+
+                            string addressHex = currentAddr.ToString("X16").Substring(16 - addSize);
+                            // 格式: 地址 + 空格 + 字节内容
+                            dataList.Add(new Tuple<ulong, string, string>(currentAddr, addressHex, $"{hexBytes.Trim()}"));
+                        }
+                    } else
+                    {
+                        for (int i = 0; i < bytesReadLen; i += bytesPerLine)
+                        {
+                            // 计算当前行的起始地址
+                            ulong currentAddr = begAddress + (ulong)i;
+
+                            string hexBytes = "";
+                            for (int j = 0; j < bytesPerLine; j++)
+                            {
+                                if (i + j < bytesReadLen)
+                                {
+                                    hexBytes += $"{buffer[i + j]:X2}";
+                                }
+                                else
+                                {
+                                    hexBytes += "  "; // 填充空格以保持对齐
+                                }
+                            }
+
+                            string addressHex = currentAddr.ToString("X16").Substring(16 - addSize);
+                            // 格式: 地址 + 空格 + 字节内容
+                            dataList.Add(new Tuple<ulong, string, string>(currentAddr, addressHex, $"{hexBytes.Trim()}"));
+                        }
                     }
 
                     return dataList;
@@ -366,6 +398,11 @@ namespace LJDbg
         {
             if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && e.Key == Key.C)
             {
+                if (Keyboard.FocusedElement is TextBox textBox && textBox.SelectionLength > 0)
+                {
+                    return;
+                }
+
                 ListView listView = sender as ListView;
                 if (listView == null || listView.SelectedItems.Count == 0)
                 {

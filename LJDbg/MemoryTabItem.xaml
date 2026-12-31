@@ -39,10 +39,15 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding AddressHex}"
-                                   Foreground="#FF569CD6" FontFamily="Consolas" HorizontalAlignment="Left"/>
+                        <TextBox Grid.Column="0" Text="{Binding AddressHex}"
+                                 IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 Foreground="#FF569CD6" FontFamily="Consolas" HorizontalAlignment="Left"/>
                         <TextBlock Grid.Column="1" Text=":" Foreground="#FFD4D4D4" FontFamily="Consolas"/>
-                        <TextBlock Grid.Column="2" Text="{Binding Data}" Foreground="{Binding TextBrush}" FontFamily="Consolas"/>
+                        <TextBox Grid.Column="2" Text="{Binding Data}"
+                                 IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 Foreground="{Binding TextBrush}" FontFamily="Consolas"/>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
